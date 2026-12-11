@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getMyRewards } from "../../service/setting";
+import { getMyRewards, getReviewSubscriptionStatus } from "../../service/setting";
 import {
   Gift,
   Award,
@@ -36,6 +36,14 @@ export const MyRewardsTracker = () => {
     },
   });
 
+  const { data: reviewSubStatus } = useQuery({
+    queryKey: ["review-subscription-status"],
+    queryFn: getReviewSubscriptionStatus,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm animate-pulse space-y-4 mb-8">
@@ -68,6 +76,16 @@ export const MyRewardsTracker = () => {
       {/* ── Top Balance & Progress Card ───────────────────────────────────── */}
       <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden border border-gray-800">
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary-base/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+
+        {/* Subscription Lapsed Notice */}
+        {reviewSubStatus && !reviewSubStatus.allowed && (
+          <div className="flex items-start gap-3 bg-red-500/15 border border-red-400/35 text-red-100 px-4 py-3 rounded-2xl text-xs font-semibold mb-4 animate-in fade-in duration-300">
+            <AlertTriangle className="w-5 h-5 text-red-300 shrink-0 mt-0.5" />
+            <span>
+              Your studio&apos;s Review &amp; Rewards subscription is currently inactive. Previously earned points are preserved, and new review mentions or payouts will resume once your studio owner updates payment details.
+            </span>
+          </div>
+        )}
 
         {/* Program Inactive Notice */}
         {balance && !balance.active && (

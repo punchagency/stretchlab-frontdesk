@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Loader2,
   ArrowLeft,
+  Mail,
 } from "lucide-react";
 
 interface ChatThreadViewProps {
@@ -20,6 +21,9 @@ interface ChatThreadViewProps {
   onRefresh: () => void;
   onSendMessage: (body: string) => Promise<void>;
   isSending: boolean;
+  canMarkUnread?: boolean;
+  onMarkUnread?: () => void;
+  isMarkingUnread?: boolean;
   disabledComposer?: boolean;
   disabledReason?: string | null;
   onBackToList?: () => void;
@@ -34,6 +38,9 @@ export const ChatThreadView: React.FC<ChatThreadViewProps> = ({
   onRefresh,
   onSendMessage,
   isSending,
+  canMarkUnread = false,
+  onMarkUnread,
+  isMarkingUnread = false,
   disabledComposer = false,
   disabledReason = null,
   onBackToList,
@@ -64,14 +71,21 @@ export const ChatThreadView: React.FC<ChatThreadViewProps> = ({
     );
   }
 
-  // Check if latest message is an opt-out (STOP keyword)
-  const isOptedOut = messages.some((m) => {
-    if (m.direction === "inbound" && m.body) {
-      const b = m.body.trim().toLowerCase();
-      return ["stop", "stopall", "unsubscribe", "cancel", "end", "quit"].includes(b);
-    }
-    return false;
-  });
+  // Check if the most recent inbound message is an opt-out (STOP keyword)
+  const latestInbound = [...messages]
+    .reverse()
+    .find((m) => m.direction === "inbound" && Boolean(m.body));
+  const latestInboundNormalized = latestInbound?.body
+    ? latestInbound.body.trim().toLowerCase().replace(/[.!]+$/, "")
+    : "";
+  const isOptedOut = [
+    "stop",
+    "stopall",
+    "unsubscribe",
+    "cancel",
+    "end",
+    "quit",
+  ].includes(latestInboundNormalized);
 
   const isComposerDisabled = disabledComposer || isOptedOut;
   const effectiveDisabledReason = isOptedOut
@@ -120,10 +134,26 @@ export const ChatThreadView: React.FC<ChatThreadViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {canMarkUnread && onMarkUnread && (
+            <button
+              type="button"
+              onClick={onMarkUnread}
+              disabled={isMarkingUnread}
+              className="px-3 py-2 rounded-xl bg-neutral-quaternary hover:bg-neutral-tertiary text-grey-5 font-bold text-xs flex items-center gap-1.5 transition-all border border-neutral-tertiary disabled:opacity-50 cursor-pointer"
+            >
+              {isMarkingUnread ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-base" />
+              ) : (
+                <Mail className="w-3.5 h-3.5 text-primary-base" />
+              )}
+              <span className="hidden sm:inline">Mark Unread</span>
+            </button>
+          )}
           <button
+            type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="px-3.5 py-2 rounded-xl bg-neutral-quaternary hover:bg-neutral-tertiary text-grey-5 font-bold text-xs flex items-center gap-1.5 transition-all border border-neutral-tertiary disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-neutral-quaternary hover:bg-neutral-tertiary text-grey-5 font-bold text-xs flex items-center gap-1.5 transition-all border border-neutral-tertiary disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary-base ${isRefreshing ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>

@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { MapPin, LogOut, X, ExternalLink, MessageSquare, Target, FileText, HeartPulse } from "lucide-react";
+import { MapPin, LogOut, X, ExternalLink, MessageSquare, Target, FileText, HeartPulse, Users } from "lucide-react";
 import logo from "../../assets/images/stretchnote.png";
 import { deleteUserCookie, getUserInfo, hasRole, canAccessAbleCare } from "../../utils/user";
 import { logout } from "../../service/auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDeskStaff, DeskStaffMember } from "../../service/clientActions";
+import { useDeskMissingRegularsOpenCount } from "../../hooks/useMissingRegulars";
+import { useFeatures } from "../../hooks/useFeatures";
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -20,6 +22,11 @@ const menuItems = [
     title: "Client Actions",
     path: "/",
     icon: Target,
+  },
+  {
+    title: "Schedule & Outreach",
+    path: "/missing-regulars",
+    icon: Users,
   },
   // {
   //   title: "Opportunities",
@@ -72,9 +79,15 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const canAccessAdmin = hasRole(userInfo, [1, 2, 4]);
   const canAccessNoteApp = hasRole(userInfo, [3]);
   const showAbleCare = canAccessAbleCare(userInfo);
-  const visibleMenuItems = menuItems.filter(
-    (item) => item.path !== "/ablecare" || showAbleCare
-  );
+  const { has: hasFeature } = useFeatures();
+  const hasWeekGrid = hasFeature("flexologist_week_grid");
+  const hasMissingRegulars = hasFeature("missing_regulars");
+  const showScheduleOutreach = hasWeekGrid || hasMissingRegulars;
+  const visibleMenuItems = menuItems.filter((item) => {
+    if (item.path === "/ablecare" && !showAbleCare) return false;
+    if (item.path === "/missing-regulars" && !showScheduleOutreach) return false;
+    return true;
+  });
 
   // Fetch Front Desk Staff to resolve logged-in frontdesk name
   const { data: deskStaffResponse } = useQuery({
@@ -82,6 +95,12 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     queryFn: () => getDeskStaff(),
     staleTime: 5 * 60 * 1000,
   });
+
+  // Lightweight live open count for Missing Regulars sidebar badge (only when missing_regulars is enabled)
+  const { data: missingOpenRes } = useDeskMissingRegularsOpenCount(hasMissingRegulars);
+  const missingRegularsOpenCount = hasMissingRegulars
+    ? missingOpenRes?.counts?.open ?? 0
+    : 0;
 
   const deskStaffList = deskStaffResponse?.data?.staff || [];
   const defaultStaffId = deskStaffResponse?.data?.default_staff_id;
@@ -184,6 +203,17 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                 />
                 <span className="text-sm tracking-tight">{item.title}</span>
               </div>
+              {item.path === "/missing-regulars" && missingRegularsOpenCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-primary-base text-white"
+                  }`}
+                >
+                  {missingRegularsOpenCount}
+                </span>
+              )}
             </Link>
           );
         })}

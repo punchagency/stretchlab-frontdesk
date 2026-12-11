@@ -3,17 +3,30 @@ export interface ConversationItem {
   client_name: string | null;
   last_message: string | null;
   last_message_at: string | null;
+  last_direction?: "inbound" | "outbound" | null;
+  last_status?: string | null;
+  message_count?: number;
   unread_count: number;
   location_id: number | null;
   location_name: string | null;
+}
+
+export interface ConversationsPagination {
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+  has_more: boolean;
 }
 
 export interface ConversationsResponse {
   status: string;
   conversations: ConversationItem[];
   total: number;
-  truncated: boolean;
-  limit: number;
+  unread_total?: number;
+  truncated?: boolean;
+  pagination?: ConversationsPagination;
+  limit?: number;
   offset?: number;
   has_more?: boolean;
 }
@@ -24,11 +37,16 @@ export interface ChatMessage {
   client_name?: string | null;
   body: string;
   direction: "inbound" | "outbound";
-  delivery_status: "queued" | "sending" | "sent" | "delivered" | "failed" | string;
+  status?: "queued" | "sending" | "sent" | "delivered" | "undelivered" | "failed" | "received" | string;
+  delivery_status?: string;
+  error_code?: string | number | null;
+  error_message?: string | null;
   twilio_error_code?: string | number | null;
   twilio_error_message?: string | null;
-  source: "automation" | "staff_reply" | "client" | string;
+  source: "automation" | "agent" | "staff_reply" | "client" | "inbound" | string;
+  sent_by?: number | null;
   sender_user_id?: number | null;
+  read_at?: string | null;
   created_at: string;
   location_id?: number | null;
   location_name?: string | null;
@@ -39,7 +57,7 @@ export interface ThreadResponse {
   client_number: string;
   client_name: string | null;
   messages: ChatMessage[];
-  total: number;
+  total?: number;
 }
 
 export interface SendMessagePayload {
@@ -57,6 +75,8 @@ export interface SendMessageResponse {
 export interface FetchConversationsParams {
   location_id?: number | string;
   unread_only?: boolean;
+  page?: number;
+  page_size?: number;
   limit?: number;
   offset?: number;
   scan?: number;
@@ -66,4 +86,15 @@ export interface FetchThreadParams {
   client_number: string;
   mark_read?: boolean;
   limit?: number;
+}
+
+export interface MarkUnreadPayload {
+  client_number: string;
+  message_id?: number;
+}
+
+export interface MarkUnreadResponse {
+  status: string;
+  client_number: string;
+  message_id: number;
 }

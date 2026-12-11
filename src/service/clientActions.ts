@@ -131,6 +131,7 @@ export interface BookNextEvidence {
     location_name: string | null;
     booking_made_by: string | null;
     booked_by_client?: boolean | null; // true when booked online by client
+    still_booked?: boolean | null; // false when cancelled or moved after booking
     made_at: string | null; // ClubReady's log time, studio-local
   }[];
   confirmed_at: UtcStamp | null;
@@ -224,6 +225,24 @@ export interface DeskStaffResponse {
   data: DeskStaffData;
 }
 
+export type HandoffBriefStatus =
+  | "ready"
+  | "pending"
+  | "no_intake"
+  | "unavailable"
+  | "off";
+
+export interface HandoffBrief {
+  physical_needs: string | null;
+  reason: string | null;
+  restrictions: string | null;
+  tried_before: string | null;
+  submission_id: number;
+  submitted_at: string | null;
+  generated_at: string;
+  empty: boolean;
+}
+
 export interface ClientActionRow {
   source: "bookings" | "first_visits";
   booking_id: string | null;
@@ -246,6 +265,8 @@ export interface ClientActionRow {
   stale: boolean;
   first_visit: boolean | null;
   intake: Intake | null;
+  handoff_brief?: HandoffBrief | null;
+  handoff_brief_status?: HandoffBriefStatus | null;
   maps: Maps;
   future_bookings: FutureBookings;
   goal: Goal;
@@ -285,6 +306,8 @@ export interface ClientActionsSummary {
   };
   actions_taken?: Record<ActionKind, number> | null;
   skips?: Partial<Record<SkipActionKind, number>> | null;
+  handoff_brief_enabled?: boolean;
+  handoff_briefs_ready?: number;
 }
 
 export interface ClientActionsWindow {
@@ -489,7 +512,8 @@ export const visitOfAction = (row: ClientActionRow) =>
     : null;
 
 export const actionRowKey = (row: ClientActionRow, index: number): string =>
-  row.booking_id ?? `fv:${row.clubready_user_id ?? index}:${row.intake?.location_id ?? ""}`;
+  row.booking_id ??
+  `fv:${row.booking_date ?? ""}:${row.clubready_user_id ?? index}:${row.intake?.location_id ?? ""}`;
 
 export const isRowCompleted = (row: ClientActionRow): boolean => {
   if (row.must_get && row.must_get.length > 0) {
