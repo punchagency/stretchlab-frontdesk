@@ -16,8 +16,8 @@ export const useFeatures = (enabled = true) => {
     queryKey: [...FEATURES_ME_QUERY_KEY, token ?? "anon"],
     queryFn: fetchMyFeatures,
     enabled: enabled && Boolean(token),
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    refetchOnWindowFocus: "always",
     refetchInterval: 2 * 60 * 1000,
     retry: 1,
   });
