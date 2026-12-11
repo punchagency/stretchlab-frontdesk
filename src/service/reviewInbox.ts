@@ -6,6 +6,8 @@ import type {
   SendMessageResponse,
   FetchConversationsParams,
   FetchThreadParams,
+  MarkUnreadPayload,
+  MarkUnreadResponse,
 } from "../types/reviewInbox";
 
 export const getConversations = async (
@@ -19,14 +21,14 @@ export const getConversations = async (
   if (params?.unread_only) {
     queryParams.unread_only = true;
   }
+  if (params?.page !== undefined) {
+    queryParams.page = params.page;
+  }
+  if (params?.page_size !== undefined) {
+    queryParams.page_size = params.page_size;
+  }
   if (params?.limit) {
     queryParams.limit = params.limit;
-  }
-  if (params?.offset !== undefined) {
-    queryParams.offset = params.offset;
-  }
-  if (params?.scan) {
-    queryParams.scan = params.scan;
   }
 
   const { data } = await api.get<ConversationsResponse>("/admin/review/conversations", {
@@ -36,7 +38,8 @@ export const getConversations = async (
 };
 
 export const getConversationThread = async (
-  params: FetchThreadParams
+  params: FetchThreadParams,
+  signal?: AbortSignal
 ): Promise<ThreadResponse> => {
   const queryParams: Record<string, string | number | boolean> = {
     client_number: params.client_number,
@@ -48,6 +51,7 @@ export const getConversationThread = async (
 
   const { data } = await api.get<ThreadResponse>("/admin/review/conversation", {
     params: queryParams,
+    signal,
   });
   return data;
 };
@@ -57,6 +61,16 @@ export const sendReviewMessage = async (
 ): Promise<SendMessageResponse> => {
   const { data } = await api.post<SendMessageResponse>(
     "/admin/review/send-message",
+    payload
+  );
+  return data;
+};
+
+export const markConversationUnread = async (
+  payload: MarkUnreadPayload
+): Promise<MarkUnreadResponse> => {
+  const { data } = await api.post<MarkUnreadResponse>(
+    "/admin/review/conversation/mark-unread",
     payload
   );
   return data;

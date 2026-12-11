@@ -6,3 +6,4 @@ export * from "./FollowUpNoteModal";
 export * from "./ClientArrivalCard";
 export * from "./ClientArrivalTimeline";
 export * from "./ClientActionsPagination";
+export * from "./HandoffBriefSection";

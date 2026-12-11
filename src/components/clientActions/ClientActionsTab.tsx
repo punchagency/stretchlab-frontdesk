@@ -1288,6 +1288,11 @@ export const ClientActionsTab: React.FC<ClientActionsTabProps> = ({
           <KpiSummaryCard
             title="First Visits"
             count={summary.first_visits}
+            subText={
+              summary.handoff_brief_enabled !== false && summary.handoff_briefs_ready
+                ? `(${summary.handoff_briefs_ready} brief${summary.handoff_briefs_ready === 1 ? "" : "s"} ready)`
+                : undefined
+            }
             icon={Sparkles}
             tone="primary"
             isActive={badgeFilter === "first_visit"}

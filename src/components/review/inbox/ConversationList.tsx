@@ -26,7 +26,10 @@ interface ConversationListProps {
   onLocationIdChange: (loc: string) => void;
   locationsList: Array<{ id: number | string; location_name: string }>;
   totalCount: number;
+  unreadTotal?: number;
   isTruncated: boolean;
+  onMarkUnread?: (clientNumber: string) => void;
+  markingUnreadClientNumber?: string | null;
 }
 
 export const ConversationList: React.FC<ConversationListProps> = ({
@@ -45,12 +48,16 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   onLocationIdChange,
   locationsList,
   totalCount,
+  unreadTotal,
   isTruncated,
+  onMarkUnread,
+  markingUnreadClientNumber = null,
 }) => {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const isSearching = searchQuery.trim().length > 0;
 
   useEffect(() => {
-    if (!hasMore || isLoading || isLoadingMore || !onLoadMore) return;
+    if (!hasMore || isLoading || isLoadingMore || !onLoadMore || isSearching) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -67,7 +74,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
     return () => {
       if (el) observer.unobserve(el);
     };
-  }, [hasMore, isLoading, isLoadingMore, onLoadMore]);
+  }, [hasMore, isLoading, isLoadingMore, onLoadMore, isSearching]);
   const filteredConversations = conversations.filter((item) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -111,8 +118,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
 
           {/* Unread Only Toggle */}
           <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-neutral-tertiary shadow-2xs">
-            <span className="text-[11px] font-bold text-grey-5">
+            <span className="text-[11px] font-bold text-grey-5 flex items-center gap-1.5">
               Unread
+              {unreadTotal !== undefined && unreadTotal > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-primary-base text-white">
+                  {unreadTotal}
+                </span>
+              )}
             </span>
             <Switch
               checked={unreadOnly}
@@ -181,11 +193,26 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             <p className="text-xs font-bold text-dark-1">
               No conversations found
             </p>
-            <p className="text-[11px] text-grey-5 max-w-[220px] leading-relaxed">
-              {unreadOnly
-                ? "No unread client messages at the moment."
-                : "Client threads will appear automatically when review messages are sent."}
+            <p className="text-[11px] text-grey-5 max-w-[240px] leading-relaxed">
+              {isSearching && hasMore
+                ? `No match in the ${conversations.length} loaded conversations (of ${totalCount}).`
+                : isSearching
+                  ? "No conversations match your search."
+                  : unreadOnly
+                    ? "No unread client messages at the moment."
+                    : "Client threads will appear automatically when review messages are sent."}
             </p>
+            {isSearching && hasMore && onLoadMore && (
+              <button
+                type="button"
+                disabled={isLoadingMore}
+                onClick={onLoadMore}
+                className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-primary-base hover:underline cursor-pointer disabled:opacity-50"
+              >
+                {isLoadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{isLoadingMore ? "Loading more..." : "Load more conversations"}</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -196,22 +223,41 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               item={item}
               isSelected={selectedClientNumber === item.client_number}
               onSelect={onSelectClientNumber}
+              onMarkUnread={onMarkUnread}
+              isMarkingUnread={markingUnreadClientNumber === item.client_number}
             />
           ))}
 
         {/* Infinite Scroll Sentinel & Status */}
         {!isLoading && filteredConversations.length > 0 && (
-          <div ref={sentinelRef} className="p-3 text-center">
+          <div ref={!isSearching ? sentinelRef : undefined} className="p-3 text-center">
             {isLoadingMore ? (
               <div className="flex items-center justify-center gap-2 text-xs text-grey-5 font-semibold py-1">
                 <Loader2 className="w-4 h-4 animate-spin text-primary-base" />
                 <span>Loading more conversations...</span>
               </div>
+            ) : isSearching ? (
+              <div className="space-y-1 py-1">
+                <p className="text-[11px] text-grey-4 font-medium">
+                  {hasMore
+                    ? `Showing ${filteredConversations.length} ${filteredConversations.length === 1 ? "match" : "matches"} in ${conversations.length} of ${totalCount} loaded`
+                    : `Found ${filteredConversations.length} matching ${filteredConversations.length === 1 ? "conversation" : "conversations"}`}
+                </p>
+                {hasMore && onLoadMore && (
+                  <button
+                    type="button"
+                    onClick={onLoadMore}
+                    className="text-xs font-bold text-primary-base hover:underline cursor-pointer"
+                  >
+                    Load more to search older threads
+                  </button>
+                )}
+              </div>
             ) : hasMore ? (
               <button
                 type="button"
                 onClick={onLoadMore}
-                className="text-xs font-bold text-primary-base hover:underline py-1"
+                className="text-xs font-bold text-primary-base hover:underline py-1 cursor-pointer"
               >
                 Load more conversations
               </button>
@@ -219,7 +265,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               <p className="text-[11px] text-grey-4 font-medium py-1">
                 {conversations.length >= totalCount
                   ? `Showing all ${conversations.length} conversations`
-                  : `Showing recent ${conversations.length} conversations`}
+                  : `Showing ${conversations.length} of ${totalCount} conversations`}
               </p>
             )}
           </div>

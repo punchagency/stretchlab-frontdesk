@@ -3,17 +3,38 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
 import "./index.css";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Home, Login, Rewards, NotFound, AcceptInvite, ErrorPage, ReviewInbox, GoalsPage, ReviewsPage, ClientActionsPage, ClientIntakesPage, OpportunitiesPage, AbleCarePage } from "./pages";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+import { Home, Login, Rewards, NotFound, AcceptInvite, ErrorPage, ReviewInbox, GoalsPage, ReviewsPage, ClientActionsPage, ClientIntakesPage, OpportunitiesPage, AbleCarePage, MissingRegularsPage } from "./pages";
 import { AppLayout } from "./components/shared";
 import { useVersionCheck } from "./hooks/useVersionCheck";
 import { canAccessAbleCare, getUserInfo } from "./utils/user";
+import { FEATURES_ME_QUERY_KEY } from "./hooks/useFeatures";
+import { isFeatureOffError } from "./service/features";
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (isFeatureOffError(error)) {
+        queryClient.invalidateQueries({ queryKey: FEATURES_ME_QUERY_KEY });
+      }
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      if (isFeatureOffError(error)) {
+        queryClient.invalidateQueries({ queryKey: FEATURES_ME_QUERY_KEY });
+      }
+    },
+  }),
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      retry: 1,
+      retry: (failureCount, error) => !isFeatureOffError(error) && failureCount < 1,
       staleTime: 3 * 60 * 1000,
     },
   },
@@ -47,6 +68,15 @@ const router = createBrowserRouter([
     element: (
       <AppLayout>
         <ClientActionsPage />
+      </AppLayout>
+    ),
+    errorElement: <ErrorPage />,
+  },
+  {
+    path: "/missing-regulars",
+    element: (
+      <AppLayout>
+        <MissingRegularsPage />
       </AppLayout>
     ),
     errorElement: <ErrorPage />,

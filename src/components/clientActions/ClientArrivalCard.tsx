@@ -13,6 +13,8 @@ import {
   Undo2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
+  ShieldAlert,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -26,6 +28,7 @@ import {
   getRowPendingActionsCount,
 } from "../../service/clientActions";
 import { ActionBadgeChip, MustGetChip } from "./ActionBadgeChip";
+import { HandoffBriefSection } from "./HandoffBriefSection";
 import {
   Tooltip,
   TooltipContent,
@@ -213,7 +216,10 @@ const ActionsTakenList: React.FC<{
             case "no_new_booking":
               return "No new bookings found for later days";
             case "new_booking":
+            case "new_booking_found":
               return "Appointments booked covering target";
+            case "awaiting_bookings_refresh":
+              return "Awaiting ClubReady future bookings refresh";
             case "no_why":
               return "No personal why on file for client";
             case "generic_goal":
@@ -230,10 +236,29 @@ const ActionsTakenList: React.FC<{
               return "No intake form received by end of visit day";
             case "form_after_visit":
               return "Form was submitted after the visit day ended";
+            case "first_visit_not_found":
+              return "First visit record was not found for intake verification";
+            case "maps_reading":
+              return "MAPS scan reading verified in session note";
             case "awaiting_nightly_run":
               return "Readings arrive next morning during nightly run";
             case "no_reading_in_note":
               return "Session note contains no MAPS reading";
+            case "session_not_read":
+              return "Session note was not read by nightly RPA sync";
+            case "not_on_robot":
+            case "location_not_on_robot":
+              return "Studio is not enabled on nightly RPA sync";
+            case "robot_run_skipped":
+              return "Nightly RPA run was skipped for this studio";
+            case "robot_run_failed":
+              return "Nightly RPA run failed for this studio";
+            case "no_robot_run":
+              return "No nightly RPA run recorded for this date";
+            case "no_day":
+              return "Missing visit date for verification";
+            case "no_client_id":
+              return "Missing ClubReady client ID for verification";
             default:
               return reason.replace(/_/g, " ");
           }
@@ -305,6 +330,12 @@ const ActionsTakenList: React.FC<{
                         {bkEvidence.found_by_client} booked online by client (counts for desk)
                       </p>
                     )}
+                    {Array.isArray(bkEvidence.bookings) &&
+                      bkEvidence.bookings.some((b: any) => b?.still_booked === false) && (
+                        <p className="text-amber-300">
+                          Booked that day, later cancelled or moved in ClubReady (still counts for desk).
+                        </p>
+                      )}
                   </div>
                 )}
                 {goalEvidence?.why && (
@@ -493,6 +524,29 @@ export const ClientArrivalCard: React.FC<ClientArrivalCardProps> = ({
                 1st Visit
               </span>
             )}
+
+            {row.handoff_brief_status === "ready" &&
+              row.handoff_brief &&
+              !row.handoff_brief.empty && (
+                <>
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-primary-base/10 text-primary-base border border-primary-base/20 shrink-0"
+                    title="Click row to view full Flexologist Handoff Brief"
+                  >
+                    <ClipboardList className="w-2.5 h-2.5" />
+                    Brief Ready
+                  </span>
+                  {row.handoff_brief.restrictions && (
+                    <span
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 shrink-0 max-w-[180px] truncate"
+                      title={`Restrictions: ${row.handoff_brief.restrictions}`}
+                    >
+                      <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">Restrictions</span>
+                    </span>
+                  )}
+                </>
+              )}
 
             {row.booking_with && (
               <span className="text-[11px] text-grey-4 hidden md:inline truncate">
@@ -811,6 +865,14 @@ export const ClientArrivalCard: React.FC<ClientArrivalCardProps> = ({
         </div>
       </div>
 
+      {/* Flexologist Handoff Brief (from Intake Form) */}
+      <HandoffBriefSection
+        key={`${row.booking_id ?? row.clubready_user_id ?? row.client_name}:${row.booking_date}:${row.handoff_brief?.submission_id ?? ""}`}
+        brief={row.handoff_brief}
+        status={row.handoff_brief_status}
+        isFirstVisit={row.first_visit}
+      />
+
       {/* Goal & Why Preview */}
       {(row.goal?.goal || row.goal?.why) && (
         <div className="mt-3 pt-2.5 border-t border-neutral-tertiary/60 text-xs space-y-1">
@@ -1021,6 +1083,15 @@ export const ClientActionGridCard: React.FC<ClientArrivalCardProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Flexologist Handoff Brief (from Intake Form) */}
+      <HandoffBriefSection
+        key={`${row.booking_id ?? row.clubready_user_id ?? row.client_name}:${row.booking_date}:${row.handoff_brief?.submission_id ?? ""}`}
+        brief={row.handoff_brief}
+        status={row.handoff_brief_status}
+        isFirstVisit={row.first_visit}
+        compact
+      />
 
       {/* Goal & Why Preview */}
       {(row.goal?.goal || row.goal?.why) && (

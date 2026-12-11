@@ -21,7 +21,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({ message })
         </span>
       );
     }
-    if (message.source === "staff_reply") {
+    if (message.source === "agent" || message.source === "staff_reply") {
       return (
         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
           <UserCheck className="w-3 h-3" />
@@ -42,7 +42,9 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({ message })
 
   const getDeliveryStatusIcon = () => {
     if (!isOutbound) return null;
-    const status = message.delivery_status?.toLowerCase();
+    const status = (message.status || message.delivery_status)?.toLowerCase();
+    const errorMsg =
+      message.error_message || message.twilio_error_message || "Delivery failed";
 
     if (status === "delivered") {
       return <CheckCheck className="w-3.5 h-3.5 text-primary-secondary inline shrink-0" />;
@@ -50,9 +52,9 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({ message })
     if (status === "sent") {
       return <Check className="w-3.5 h-3.5 text-white/80 inline shrink-0" />;
     }
-    if (status === "failed") {
+    if (status === "failed" || status === "undelivered") {
       return (
-        <span className="inline-flex items-center gap-1 text-red-200" title={message.twilio_error_message || "Delivery failed"}>
+        <span className="inline-flex items-center gap-1 text-red-200" title={errorMsg}>
           <AlertTriangle className="w-3.5 h-3.5 text-red-200 shrink-0" />
         </span>
       );

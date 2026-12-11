@@ -1,4 +1,5 @@
 import React from "react";
+import { Mail } from "lucide-react";
 import type { ConversationItem } from "../../../types/reviewInbox";
 
 import { formatMessageRelativeTime } from "../../../utils/date";
@@ -7,15 +8,22 @@ interface ConversationListItemProps {
   item: ConversationItem;
   isSelected: boolean;
   onSelect: (clientNumber: string) => void;
+  onMarkUnread?: (clientNumber: string) => void;
+  isMarkingUnread?: boolean;
 }
 
 export const ConversationListItem: React.FC<ConversationListItemProps> = ({
   item,
   isSelected,
   onSelect,
+  onMarkUnread,
+  isMarkingUnread = false,
 }) => {
   const displayName = item.client_name || item.client_number;
   const initial = displayName.trim().charAt(0).toUpperCase() || "?";
+  const canQuickMarkUnread = Boolean(
+    onMarkUnread && item.unread_count === 0 && item.last_direction === "inbound"
+  );
 
 
   return (
@@ -55,9 +63,26 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = ({
           >
             {displayName}
           </h4>
-          <span className="text-[10px] text-grey-5 shrink-0 font-medium">
-            {formatMessageRelativeTime(item.last_message_at)}
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            {canQuickMarkUnread && (
+              <button
+                type="button"
+                disabled={isMarkingUnread}
+                title="Mark as unread"
+                aria-label={`Mark ${displayName} as unread`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMarkUnread?.(item.client_number);
+                }}
+                className="p-1 rounded-md text-grey-5 hover:text-primary-base hover:bg-primary-base/10 transition-colors cursor-pointer sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-40"
+              >
+                <Mail className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <span className="text-[10px] text-grey-5 font-medium">
+              {formatMessageRelativeTime(item.last_message_at)}
+            </span>
+          </div>
         </div>
 
         {item.client_name && (

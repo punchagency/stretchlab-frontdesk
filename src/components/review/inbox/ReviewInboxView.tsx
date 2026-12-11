@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  useConversations,
+  useInfiniteConversations,
   useConversationThread,
   useSendReviewMessage,
+  useMarkConversationUnread,
   useReviewLocations,
+  REVIEW_INBOX_KEYS,
 } from "../../../hooks/useReviewInbox";
 import { ConversationList } from "./ConversationList";
 import { ChatThreadView } from "./ChatThreadView";
@@ -15,49 +18,56 @@ export const ReviewInboxView: React.FC = () => {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [locationId, setLocationId] = useState("all");
   const [mobileActiveView, setMobileActiveView] = useState<"list" | "thread">("list");
-  const [limit, setLimit] = useState(50);
-
-  // Reset pagination limit when filters change
-  useEffect(() => {
-    setLimit(50);
-  }, [locationId, unreadOnly]);
 
   const { data: locationsData = [] } = useReviewLocations();
 
   const {
     data: conversationsData,
     isLoading: isLoadingConversations,
-    isFetching: isFetchingConversations,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     refetch: refetchConversations,
-  } = useConversations({
+  } = useInfiniteConversations({
     location_id: locationId === "all" ? undefined : locationId,
     unread_only: unreadOnly,
-    limit,
+    page_size: 50,
   });
 
   const {
     data: threadData,
     isLoading: isLoadingThread,
-
     refetch: refetchThread,
   } = useConversationThread(selectedClientNumber, true);
 
   const sendMessageMutation = useSendReviewMessage();
-
-  // Auto select first conversation on load
-  useEffect(() => {
-    if (
-      !selectedClientNumber &&
-      conversationsData?.conversations &&
-      conversationsData.conversations.length > 0
-    ) {
-      setSelectedClientNumber(conversationsData.conversations[0].client_number);
-    }
-  }, [conversationsData, selectedClientNumber]);
+  const markUnreadMutation = useMarkConversationUnread();
+  const queryClient = useQueryClient();
 
   const handleSelectClient = (clientNum: string) => {
     setSelectedClientNumber(clientNum);
     setMobileActiveView("thread");
+  };
+
+  const handleMarkUnread = async (clientNum: string) => {
+    await queryClient.cancelQueries({
+      queryKey: REVIEW_INBOX_KEYS.thread(clientNum),
+    });
+
+    try {
+      await markUnreadMutation.mutateAsync({ client_number: clientNum });
+      if (selectedClientNumber === clientNum) {
+        setSelectedClientNumber(null);
+        setMobileActiveView("list");
+      }
+      toast.success("Conversation marked as unread");
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        "Failed to mark conversation as unread";
+      toast.error(msg);
+    }
   };
 
   const handleSendMessage = async (body: string) => {
@@ -75,37 +85,65 @@ export const ReviewInboxView: React.FC = () => {
       }
     } catch (err: any) {
       const status = err?.response?.status;
-      const msg = err?.response?.data?.message || "Failed to send message";
+      const serverMsg =
+        err?.response?.data?.error || err?.response?.data?.message;
 
       if (status === 403) {
-        toast.error("Cannot text a client who has no existing thread or review queue entry.");
+        toast.error(
+          serverMsg ||
+            "Cannot text a client who has no existing thread or review queue entry."
+        );
       } else if (status === 409) {
-        toast.error(msg || "Client has opted out (STOP) or studio phone is unprovisioned.");
+        toast.error(
+          serverMsg ||
+            "Client has opted out (STOP) or studio phone is unprovisioned."
+        );
       } else if (status === 502) {
-        toast.error("Twilio delivery error. Please try again.");
+        toast.error(serverMsg || "Twilio delivery error. Please try again.");
       } else {
-        toast.error(msg);
+        toast.error(serverMsg || "Failed to send message");
       }
     }
   };
 
-  const conversations = conversationsData?.conversations || [];
-  const totalCount = conversationsData?.total || conversations.length;
-  const isTruncated = Boolean(conversationsData?.truncated);
-  const hasMore = conversations.length < totalCount && limit < 200;
-  const isLoadingMore = isFetchingConversations && !isLoadingConversations;
+  const conversations = useMemo(() => {
+    if (!conversationsData?.pages) return [];
+    return conversationsData.pages.flatMap((page) => page.conversations || []);
+  }, [conversationsData]);
 
-  const handleLoadMore = () => {
-    if (hasMore && !isFetchingConversations) {
-      setLimit((prev) => Math.min(prev + 50, 200));
+  const firstPage = conversationsData?.pages?.[0];
+  const totalCount =
+    firstPage?.pagination?.total ?? firstPage?.total ?? conversations.length;
+  const unreadTotal = firstPage?.unread_total;
+  const isTruncated = Boolean(firstPage?.truncated);
+  const hasMore = Boolean(hasNextPage);
+  const isLoadingMore = isFetchingNextPage;
+
+  const handleLoadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
     }
-  };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const activeThreadMessages = threadData?.messages || [];
+  const activeConversation = conversations.find(
+    (c) => c.client_number === selectedClientNumber
+  );
   const activeClientName =
     threadData?.client_name ||
-    conversations.find((c) => c.client_number === selectedClientNumber)?.client_name ||
+    activeConversation?.client_name ||
     null;
+
+  const canMarkActiveThreadUnread = Boolean(
+    selectedClientNumber &&
+      !isLoadingThread &&
+      activeThreadMessages.some((m) => m.direction === "inbound") &&
+      (activeConversation?.unread_count ?? 0) === 0
+  );
+
+  const markingUnreadClientNumber = markUnreadMutation.isPending
+    ? markUnreadMutation.variables?.client_number ?? null
+    : null;
 
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
@@ -142,7 +180,10 @@ export const ReviewInboxView: React.FC = () => {
             onLocationIdChange={setLocationId}
             locationsList={locationsData}
             totalCount={totalCount}
+            unreadTotal={unreadTotal}
             isTruncated={isTruncated}
+            onMarkUnread={handleMarkUnread}
+            markingUnreadClientNumber={markingUnreadClientNumber}
           />
         </div>
 
@@ -160,6 +201,16 @@ export const ReviewInboxView: React.FC = () => {
             onRefresh={handleManualRefresh}
             onSendMessage={handleSendMessage}
             isSending={sendMessageMutation.isPending}
+            canMarkUnread={canMarkActiveThreadUnread}
+            onMarkUnread={
+              selectedClientNumber
+                ? () => handleMarkUnread(selectedClientNumber)
+                : undefined
+            }
+            isMarkingUnread={
+              Boolean(selectedClientNumber) &&
+              markingUnreadClientNumber === selectedClientNumber
+            }
             onBackToList={() => setMobileActiveView("list")}
           />
         </div>

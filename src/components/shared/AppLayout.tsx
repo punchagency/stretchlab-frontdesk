@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Sidebar } from "./Sidebar";
 import { SessionRestoreScreen } from "./SessionRestoreScreen";
+import { AnnouncementHost } from "../announcements/AnnouncementHost";
+import { FeatureSpotlightHost } from "../featureSpotlights/FeatureSpotlightHost";
 import { Menu, Sparkles } from "lucide-react";
 import logo from "../../assets/images/stretchnote.png";
 import { deleteUserCookie, getRefreshToken, getUserCookie } from "../../utils/user";
@@ -75,6 +77,8 @@ export const AppLayout = ({ children }: AppLayoutProps) => {
       <main className="flex-1 min-w-0 min-h-screen flex flex-col overflow-x-hidden">
         {children}
       </main>
+      <AnnouncementHost />
+      <FeatureSpotlightHost />
     </div>
   );
 };
